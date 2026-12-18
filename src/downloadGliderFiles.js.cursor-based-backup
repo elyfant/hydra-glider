@@ -1,0 +1,682 @@
+const fs = require("fs");
+const path = require("path");
+const sfmc = require("sfmc");
+
+const STATE_FILE = path.join(
+    __dirname,
+    "..",
+    "state",
+    "download_state.json"
+);
+
+function loadState() {
+    if (!fs.existsSync(STATE_FILE)) {
+        return {};
+    }
+
+    try {
+        return JSON.parse(
+            fs.readFileSync(
+                STATE_FILE,
+                "utf8"
+            )
+        );
+    } catch (error) {
+        throw new Error(
+            `Could not read download state: ${error.message}`
+        );
+    }
+}
+
+function saveState(state) {
+    const stateDirectory =
+        path.dirname(STATE_FILE);
+
+    fs.mkdirSync(
+        stateDirectory,
+        {
+            recursive: true
+        }
+    );
+
+    const temporaryPath =
+        `${STATE_FILE}.tmp`;
+
+    fs.writeFileSync(
+        temporaryPath,
+        `${JSON.stringify(state, null, 2)}\n`,
+        "utf8"
+    );
+
+    fs.renameSync(
+        temporaryPath,
+        STATE_FILE
+    );
+}
+
+function safeTimestamp(date) {
+    return date
+        .toISOString()
+        .replace(/:/g, "-")
+        .replace(/\.\d{3}Z$/, "Z");
+}
+
+function getInitialModifiedAfter(
+    config,
+    gliderName
+) {
+    const configuredGliders =
+        config.sfmc?.gliders;
+
+    if (
+        configuredGliders &&
+        !Array.isArray(configuredGliders) &&
+        configuredGliders[gliderName]
+    ) {
+        return configuredGliders[
+            gliderName
+        ].initialModifiedAfter;
+    }
+
+    return config.download
+        ?.initialModifiedAfter;
+}
+
+function describeError(error) {
+    if (error instanceof Error) {
+        return {
+            message: error.message,
+            stack: error.stack
+        };
+    }
+
+    if (error === null) {
+        return {
+            message:
+                "SFMC SDK rejected the download with null.",
+            rawValue: null
+        };
+    }
+
+    if (error === undefined) {
+        return {
+            message:
+                "SFMC SDK rejected the download with undefined."
+        };
+    }
+
+    if (typeof error === "object") {
+        try {
+            return {
+                message: JSON.stringify(error),
+                rawValue: error
+            };
+        } catch {
+            return {
+                message: String(error)
+            };
+        }
+    }
+
+    return {
+        message: String(error),
+        rawValue: error
+    };
+}
+
+function removeFileIfPresent(filePath) {
+    if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+    }
+}
+
+function isValidZipHeader(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return false;
+    }
+
+    const stats =
+        fs.statSync(filePath);
+
+    if (stats.size < 4) {
+        return false;
+    }
+
+    const fileDescriptor =
+        fs.openSync(filePath, "r");
+
+    try {
+        const header =
+            Buffer.alloc(4);
+
+        fs.readSync(
+            fileDescriptor,
+            header,
+            0,
+            4,
+            0
+        );
+
+        /*
+         * Valid ZIP signatures:
+         *
+         * 50 4b 03 04 - normal ZIP file
+         * 50 4b 05 06 - empty ZIP file
+         * 50 4b 07 08 - spanned ZIP file
+         */
+        return (
+            header[0] === 0x50 &&
+            header[1] === 0x4b &&
+            (
+                (
+                    header[2] === 0x03 &&
+                    header[3] === 0x04
+                ) ||
+                (
+                    header[2] === 0x05 &&
+                    header[3] === 0x06
+                ) ||
+                (
+                    header[2] === 0x07 &&
+                    header[3] === 0x08
+                )
+            )
+        );
+    } finally {
+        fs.closeSync(fileDescriptor);
+    }
+}
+
+function readResponsePreview(
+    filePath,
+    maxLength = 1000
+) {
+    if (!fs.existsSync(filePath)) {
+        return null;
+    }
+
+    try {
+        return fs
+            .readFileSync(filePath, "utf8")
+            .slice(0, maxLength);
+    } catch {
+        return "<binary or unreadable response>";
+    }
+}
+
+function moveInvalidResponse(
+    archivePath
+) {
+    if (!fs.existsSync(archivePath)) {
+        return null;
+    }
+
+    const invalidPath =
+        `${archivePath}.html`;
+
+    if (fs.existsSync(invalidPath)) {
+        fs.unlinkSync(invalidPath);
+    }
+
+    fs.renameSync(
+        archivePath,
+        invalidPath
+    );
+
+    return invalidPath;
+}
+
+function recordFailure({
+    state,
+    folderState,
+    gliderName,
+    folder,
+    trigger,
+    connectionEvent,
+    lastModifiedAfter,
+    errorDetails
+}) {
+    folderState.lastAttemptAt =
+        new Date().toISOString();
+
+    folderState.lastAttemptStatus =
+        "failed";
+
+    folderState.lastTrigger =
+        trigger;
+
+    folderState.lastError =
+        errorDetails;
+
+    folderState.lastConnectionId =
+        connectionEvent?.id ?? null;
+
+    folderState.lastDeploymentId =
+        connectionEvent?.gliderDeploymentId ??
+        null;
+
+    /*
+     * Do not update lastModifiedAfter.
+     *
+     * The next startup or disconnect must retry from
+     * the previous successful cursor.
+     */
+    saveState(state);
+
+    console.error(
+        `${gliderName}/${folder}: download failed.`
+    );
+
+    return {
+        folder,
+        status: "failed",
+        lastModifiedAfter,
+        error: errorDetails
+    };
+}
+
+async function downloadFolder({
+    accessToken,
+    gliderName,
+    folder,
+    connectionEvent,
+    config,
+    state,
+    trigger
+}) {
+    const initialModifiedAfter =
+        getInitialModifiedAfter(
+            config,
+            gliderName
+        );
+
+    if (!initialModifiedAfter) {
+        throw new Error(
+            `No initialModifiedAfter configured ` +
+            `for ${gliderName}.`
+        );
+    }
+
+    state[gliderName] ??= {};
+    state[gliderName][folder] ??= {};
+
+    const folderState =
+        state[gliderName][folder];
+
+    /*
+     * First run:
+     * use initialModifiedAfter.
+     *
+     * Later runs:
+     * use the last saved successful cursor.
+     */
+    const lastModifiedAfter =
+        folderState.lastModifiedAfter ||
+        initialModifiedAfter;
+
+    /*
+     * Capture the request start before calling SFMC.
+     *
+     * If the download succeeds, this timestamp becomes
+     * the cursor for the next request.
+     */
+    const requestStartedAt =
+        new Date();
+
+    const requestStartedAtIso =
+        requestStartedAt.toISOString();
+
+    const destinationDirectory =
+        path.join(
+            config.download.localBasePath,
+            gliderName,
+            folder
+        );
+
+    fs.mkdirSync(
+        destinationDirectory,
+        {
+            recursive: true
+        }
+    );
+
+    const filename =
+        `${gliderName}_${folder}_` +
+        `${safeTimestamp(requestStartedAt)}.zip`;
+
+    const archivePath =
+        path.join(
+            destinationDirectory,
+            filename
+        );
+
+    console.log(
+        `Downloading ${gliderName}/${folder} ` +
+        `modified after ${lastModifiedAfter}`
+    );
+
+    let sdkResult;
+    let sdkError = null;
+
+    try {
+        sdkResult =
+            await sfmc.glider
+                .downloadGliderFilesModifiedAfter(
+                    accessToken,
+                    gliderName,
+                    folder,
+                    config.download.filter || "*",
+                    lastModifiedAfter,
+                    archivePath
+                );
+    } catch (error) {
+        /*
+         * The SFMC SDK currently appears to reject with null
+         * even after writing the HTTP response to disk.
+         *
+         * Therefore, inspect the file before deciding whether
+         * the operation succeeded.
+         */
+        sdkError = error;
+    }
+
+    const archiveExists =
+        fs.existsSync(archivePath);
+
+    const archiveSize =
+        archiveExists
+            ? fs.statSync(archivePath).size
+            : 0;
+
+    const validZip =
+        archiveExists &&
+        archiveSize > 0 &&
+        isValidZipHeader(archivePath);
+
+    /*
+     * A valid ZIP is accepted even if the SDK rejected with null.
+     */
+    if (validZip) {
+        if (sdkError !== null) {
+            console.warn(
+                `${gliderName}/${folder}: SDK rejected with ` +
+                `${String(sdkError)}, but a valid ZIP archive ` +
+                `was created. Treating it as successful.`
+            );
+        }
+
+        folderState.lastModifiedAfter =
+            requestStartedAtIso;
+
+        folderState.lastSuccessfulDownloadAt =
+            new Date().toISOString();
+
+        folderState.lastSuccessfulCheckAt =
+            new Date().toISOString();
+
+        folderState.lastAttemptAt =
+            new Date().toISOString();
+
+        folderState.lastAttemptStatus =
+            "downloaded";
+
+        folderState.lastTrigger =
+            trigger;
+
+        folderState.lastConnectionId =
+            connectionEvent?.id ?? null;
+
+        folderState.lastDeploymentId =
+            connectionEvent?.gliderDeploymentId ??
+            null;
+
+        folderState.lastArchivePath =
+            archivePath;
+
+        folderState.lastArchiveSizeBytes =
+            archiveSize;
+
+        delete folderState.lastError;
+
+        saveState(state);
+
+        console.log(
+            `Downloaded ${archiveSize} bytes from ` +
+            `${gliderName}/${folder}.`
+        );
+
+        return {
+            folder,
+            status: "downloaded",
+            archivePath,
+            archiveSizeBytes: archiveSize,
+            previousModifiedAfter:
+                lastModifiedAfter,
+            lastModifiedAfter:
+                folderState.lastModifiedAfter,
+            sdkResult
+        };
+    }
+
+    /*
+     * No response file was produced.
+     *
+     * Because the SDK rejected or returned an ambiguous result,
+     * treat this as a failure rather than assuming there were no
+     * new files. This prevents the cursor from advancing and
+     * potentially skipping data.
+     */
+    if (!archiveExists || archiveSize === 0) {
+        removeFileIfPresent(
+            archivePath
+        );
+
+        const errorDetails = {
+            ...describeError(sdkError),
+            message:
+                sdkError === null
+                    ? "SFMC did not produce a valid ZIP archive."
+                    : describeError(sdkError).message,
+            archivePath,
+            archiveSizeBytes: archiveSize,
+            validZip: false
+        };
+
+        return recordFailure({
+            state,
+            folderState,
+            gliderName,
+            folder,
+            trigger,
+            connectionEvent,
+            lastModifiedAfter,
+            errorDetails
+        });
+    }
+
+    /*
+     * A file was created, but it is not a ZIP.
+     *
+     * This is likely an HTML error page, authentication page,
+     * reverse-proxy response, or API error response.
+     */
+    const responsePreview =
+        readResponsePreview(
+            archivePath
+        );
+
+    const invalidResponsePath =
+        moveInvalidResponse(
+            archivePath
+        );
+
+    const errorDetails = {
+        ...describeError(sdkError),
+        message:
+            "SFMC returned a response that was not a valid ZIP archive.",
+        originalArchivePath:
+            archivePath,
+        invalidResponsePath,
+        archiveSizeBytes:
+            archiveSize,
+        validZip: false,
+        responsePreview
+    };
+
+    console.error(
+        `${gliderName}/${folder}: SFMC response ` +
+        `was not a valid ZIP archive.`
+    );
+
+    if (invalidResponsePath) {
+        console.error(
+            `Invalid response saved as: ` +
+            `${invalidResponsePath}`
+        );
+    }
+
+    if (responsePreview) {
+        console.error(
+            "Response preview:"
+        );
+        console.error(
+            responsePreview
+        );
+    }
+
+    return recordFailure({
+        state,
+        folderState,
+        gliderName,
+        folder,
+        trigger,
+        connectionEvent,
+        lastModifiedAfter,
+        errorDetails
+    });
+}
+
+async function downloadGliderFiles({
+    gliderName,
+    connectionEvent = null,
+    config,
+    trigger = "disconnect"
+}) {
+    const folders =
+        config.download?.folders;
+
+    if (
+        !Array.isArray(folders) ||
+        folders.length === 0
+    ) {
+        throw new Error(
+            "download.folders must be a non-empty array."
+        );
+    }
+
+    const initialModifiedAfter =
+        getInitialModifiedAfter(
+            config,
+            gliderName
+        );
+
+    if (!initialModifiedAfter) {
+        throw new Error(
+            `No initialModifiedAfter configured ` +
+            `for ${gliderName}.`
+        );
+    }
+
+    const state =
+        loadState();
+
+    /*
+     * Obtain a fresh token for each download run because
+     * the listener may stay active for several days.
+     */
+    const auth =
+        await sfmc.accessToken.getAccessToken();
+
+    if (!auth?.token) {
+        throw new Error(
+            "SFMC authentication did not return an access token."
+        );
+    }
+
+    const results = [];
+
+    for (const folder of folders) {
+        try {
+            const result =
+                await downloadFolder({
+                    accessToken: auth.token,
+                    gliderName,
+                    folder,
+                    connectionEvent,
+                    config,
+                    state,
+                    trigger
+                });
+
+            results.push(result);
+        } catch (error) {
+            const errorDetails =
+                describeError(error);
+
+            console.error(
+                `Unexpected download failure for ` +
+                `${gliderName}/${folder}:`
+            );
+
+            console.error(
+                JSON.stringify(
+                    errorDetails,
+                    null,
+                    2
+                )
+            );
+
+            results.push({
+                folder,
+                status: "failed",
+                error: errorDetails
+            });
+        }
+    }
+
+    const downloadedCount =
+        results.filter(
+            (result) =>
+                result.status === "downloaded"
+        ).length;
+
+    const noNewFilesCount =
+        results.filter(
+            (result) =>
+                result.status === "no-new-files"
+        ).length;
+
+    const failedCount =
+        results.filter(
+            (result) =>
+                result.status === "failed"
+        ).length;
+
+    return {
+        gliderName,
+        trigger,
+        connectionId:
+            connectionEvent?.id ?? null,
+        deploymentId:
+            connectionEvent?.gliderDeploymentId ??
+            null,
+        downloadedCount,
+        noNewFilesCount,
+        failedCount,
+        folders: results
+    };
+}
+
+module.exports = {
+    downloadGliderFiles
+};
