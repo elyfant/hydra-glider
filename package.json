@@ -13,6 +13,6 @@
   "author": "Fiona Elliott",
   "license": "ISC",
   "dependencies": {
-    "sfmc": "file:../exploration/vendor/toolbox/opt/sfmc-toolbox/sfmc-nodejs-rest-lib/sfmc.tgz"
+    "sfmc": "file:../../external/vendors/sfmc"
   }
 }
