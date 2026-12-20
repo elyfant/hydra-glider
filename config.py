@@ -221,8 +221,12 @@ DEPLOYMENT = ROOT / f'deployment_{GLIDER}.yml'
 SENSORLIST = ROOT / f'sensor_list_{GLIDER}.txt'
 
 # ---- per-glider outputs: always in the repo, both modes -----------------
-CACHE        = ROOT / 'cache' / GLIDER       # dbdreader cache; per glider so
-                                             # parallel runs cannot race
+CACHE        = DATA_ROOT / 'cache'           # dbdreader .cac files: ONE folder
+                                             # shared by all gliders, next to
+                                             # the glider data, kept across
+                                             # deployments. Files are named by
+                                             # sensor-list CRC, so gliders can
+                                             # share them; they are only read.
 RAWNC        = ROOT / 'rawnc' / GLIDER
 RAWNC_SEG    = RAWNC / 'segments'            # ARCHIVE: one .nc per binary
                                              # segment. Only 01 writes here,

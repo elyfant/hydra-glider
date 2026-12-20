@@ -22,7 +22,6 @@ run_gliders.py                <- this is the main script that runs all necessary
 04_interactive_html.py
 05_interactive_html_merge_gliders.py
 
-cache/<glider>/               \
 rawnc/<glider>/segments/       |  this files are not in the github repository, but they get created automatically
 rawnc/<glider>/merged/         |  (all gitignored)
 L0-timeseries/<glider>/        |
@@ -64,7 +63,7 @@ Follow orders of `fresh_start.py` and set up the missing files and variables. Th
    the data folder get processed too and the plots might look messy.
    **If you have multiple gliders at the same time, make `.yml` file for each glider separately!!**
 2. **Download the cache files from [SFMC website](https://sfmc.webbresearch.com/)**: You need to download cache files 
-that are specific to your gliders. Place them in folder: `cache/<glider_name>` for each glider separately. Rather have more cache files then too little. 
+that are specific to your gliders. Place them all in ONE shared folder, `<data root>/cache/` (on a Mac: `~/data/rt-data/cache/`, the same level as the glider folders). It is shared by all gliders and kept across deployments. Rather have more cache files then too little. 
 3. **Put the glider binaries in the right folders**: for each glider, download the data from [SFMC website](https://sfmc.webbresearch.com/) that can be found under the buttom from-glider and store it: 
 - if working on local computer: `data/<glider>-from-glider/` 
 - if workin on VM: `~/data/rt-data/<glider>/from-glider/`

@@ -33,7 +33,7 @@ SHARED = ['data', 'data/bathymetry_xyz', 'data/bathymetry_image',
                                # The glider's surface dialogs go in
                                # data/<glider>-logs/, made per glider below.
 
-PER_GLIDER_NOTE = ('cache, rawnc/segments, rawnc/merged, L0-timeseries, '
+PER_GLIDER_NOTE = ('rawnc/segments, rawnc/merged, L0-timeseries, '
                    'L0-profiles, L0-gridfiles, plots, interactive, .state')
 
 ok = True
@@ -240,7 +240,7 @@ for g in gliders:
         print(f'    empty    {lg}  - surface dialogs go here (optional; '
               f'without them the Logs/Battery tabs are skipped)')
 
-    cache = Path(i['cache']) if i.get('cache') else ROOT / 'cache' / g
+    cache = Path(i['cache']) if i.get('cache') else ROOT / 'cache'
     n_cac = len(list(cache.glob('*.cac'))) + len(list(cache.glob('*.CAC')))
     print(f'    {"ok      " if n_cac else "empty   "} {cache}  '
           f'({n_cac} *.cac)')

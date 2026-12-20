@@ -28,7 +28,8 @@ SCRIPTS = ['00_build_sensor_list.py',
 
 DEFAULT_PARALLEL = 2   # gliders at a time. 1 = sequential, and the output is
                        # then readable as one continuous log. Each glider has
-                       # its own cache/ and rawnc/, so nothing is shared.
+                       # its own rawnc/, so nothing is shared. The .cac cache
+                       # is one shared folder, only read during processing.
 DEFAULT_REALTIME = True
 
 # ---------------- run ----------------
