@@ -5,7 +5,7 @@ Both apps (`ingest/`, `process/`) need one variable, **`HYDRA_HOME`**, and
 refuse to start without it:
 
 ```bash
-export HYDRA_HOME=~/Projects/HYDRA-2630
+export HYDRA_HOME=~/Projects/HYDRA-2623
 ```
 
 ```

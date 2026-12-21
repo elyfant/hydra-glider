@@ -32,7 +32,7 @@ const rawHome = (process.env.HYDRA_HOME || "").trim();
 if (!rawHome) {
     throw new Error(
         "HYDRA_HOME is not set. Point it at your deployment folder, e.g.\n" +
-        "  export HYDRA_HOME=~/Projects/HYDRA-2630\n" +
+        "  export HYDRA_HOME=~/Projects/HYDRA-2623\n" +
         "See docs/PATHS.md."
     );
 }

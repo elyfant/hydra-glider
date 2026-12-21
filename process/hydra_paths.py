@@ -23,7 +23,7 @@ _home = os.environ.get('HYDRA_HOME', '').strip()
 if not _home:
     raise SystemExit(
         'HYDRA_HOME is not set. Point it at your deployment folder, e.g.\n'
-        '  export HYDRA_HOME=~/Projects/HYDRA-2630\n'
+        '  export HYDRA_HOME=~/Projects/HYDRA-2623\n'
         'See docs/PATHS.md.')
 
 HYDRA_HOME   = Path(_home).expanduser().resolve()
