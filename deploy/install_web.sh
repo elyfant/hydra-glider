@@ -41,7 +41,7 @@ server {
     # the interactive pages are large; compress them for the ship network
     gzip on;
     gzip_min_length 1k;
-    gzip_types text/html text/css application/javascript application/json;
+    gzip_types text/css application/javascript application/json;
 
     location = / { return 302 /status/; }
 
@@ -49,7 +49,8 @@ server {
     location ~* \.html\$ { add_header Cache-Control "no-cache"; }
 
     location ~ /\. { deny all; }
-    limit_except GET HEAD { deny all; }
+    # read-only: nothing but GET and HEAD
+    if (\$request_method !~ ^(GET|HEAD)\$) { return 405; }
 }
 EOT
 }
