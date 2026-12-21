@@ -30,7 +30,8 @@ Nothing about a cruise or its data lives in this repo.
    cd ingest && npm install
    HYDRA_HOME=<root>/current node src/index.js
    ```
-4. Build the products (Python 3.9+):
+4. Build the products (Python 3.12 or 3.13; tested on 3.13). The packages
+   need a C compiler once, for `dbdreader`:
    ```bash
    cd process && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
    HYDRA_HOME=<root>/current .venv/bin/python fresh_start.py
