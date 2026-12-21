@@ -180,7 +180,10 @@ function fmtAge(h){if(h==null)return 'never';if(h<1)return Math.round(h*60)+' mi
 function cls(h){return h==null?'bad':h>M.deadHours?'bad':h>M.staleHours?'warn':'ok';}
 function dm(v,pos,neg){const a=Math.abs(v),d=Math.floor(a);return d+'\\u00b0 '+((a-d)*60).toFixed(3)+"' "+(v>=0?pos:neg);}
 const map=L.map('map');
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'}).addTo(map);
+// GEBCO bathymetry (WMS, needs internet). OpenStreetMap tiles are refused when
+// the page is opened from disk, so they are not the default.
+L.tileLayer.wms('https://wms.gebco.net/mapserv?',{layers:'GEBCO_LATEST',format:'image/png',maxZoom:18,
+ attribution:'GEBCO Compilation Group, GEBCO grid'}).addTo(map);
 const bounds=[];let html='<div class="muted">Page generated '+esc(M.generatedAt)+' UTC &middot; auto-refreshes every 5 min</div>';
 M.gliders.forEach((g,i)=>{
  const c=COLORS[i%COLORS.length],tr=g.track,last=tr[tr.length-1];
