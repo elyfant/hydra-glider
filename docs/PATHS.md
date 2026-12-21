@@ -70,3 +70,8 @@ It never overwrites a cruise. Switching cruise = `--set-current` (or re-point
 (starts at boot, restarts on failure, runs with `HYDRA_HOME=<root>/current`).
 Logs: `journalctl -u hydra-ingest -f`. After switching `current` to a new
 cruise: `sudo systemctl restart hydra-ingest`.
+
+## Viewing the pages (server)
+`deploy/install_web.sh` installs an nginx site (default port 8080) that serves
+only `<root>/current/www/`, read-only: `/` redirects to `/status/`, and the
+interactive pages are under `/interactive/`.
