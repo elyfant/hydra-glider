@@ -1,12 +1,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const stateFilePath = path.join(
-    __dirname,
-    "..",
-    "state",
-    "download_state.json"
-);
+const paths = require("./paths");
+
+const stateFilePath = path.join(paths.stateDir, "download_state.json");
 
 function loadDownloadState() {
     try {

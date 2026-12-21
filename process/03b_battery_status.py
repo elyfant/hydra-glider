@@ -46,8 +46,8 @@ GLIDERS = [config.GLIDER]
 LOG_DIR = config.L0_LOGS          # parquet from 03_parse_logs.py
 OUT_DIR = config.L0_LOGS          # battery JSON + parquet go next to it
 
-TYPES_JSON     = config.ROOT / 'battery_types.json'
-SCENARIOS_JSON = config.ROOT / 'battery_scenarios.json'
+TYPES_JSON     = config.hydra_paths.MISSION_DIR / 'battery_types.json'
+SCENARIOS_JSON = config.hydra_paths.MISSION_DIR / 'battery_scenarios.json'
 
 # ---- what to assume before there is enough data -------------------------
 DEFAULT_BATTERY = 'lithium rechargeable standard'

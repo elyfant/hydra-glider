@@ -17,7 +17,8 @@ import os
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent      # the CODE folder
+import hydra_paths
 
 REQUIRED = ['numpy', 'xarray', 'yaml', 'plotly', 'pyglider', 'dbdreader']
 OPTIONAL = {
@@ -79,7 +80,7 @@ print(f'\n  python {sys.version.split()[0]} at {sys.executable}')
 #   ============================================================
 hdr('2. shared folders')
 for d in SHARED:
-    p = ROOT / d
+    p = hydra_paths.DATA_DIR.parent / d if hydra_paths.HYDRA_HOME else ROOT / d
     existed = p.exists()
     p.mkdir(parents=True, exist_ok=True)
     print(f'  {"kept  " if existed else "made  "} {d}/')
@@ -89,7 +90,7 @@ for d in SHARED:
 #   3. which gliders are configured
 #   ============================================================
 hdr('3. gliders')
-ymls = sorted(ROOT.glob('deployment_*.yml'))
+ymls = sorted(hydra_paths.MISSION_DIR.glob('deployment_*.yml'))
 gliders = [p.stem.replace('deployment_', '') for p in ymls]
 
 # config decides where the data lives (vm vs local layout, GLIDER_DATA_ROOT,
@@ -141,7 +142,7 @@ for g in gliders:
     print(f'  [{g}]')
     i = info.get(g, {})
 
-    yml = ROOT / f'deployment_{g}.yml'
+    yml = hydra_paths.MISSION_DIR / f'deployment_{g}.yml'
     try:
         import yaml
         dep = yaml.safe_load(yml.read_text())
@@ -166,7 +167,7 @@ for g in gliders:
               + ('' if i.get('filt', True)
                  else '   (GLIDER_FILE_FILTER=0: filter OFF)'))
 
-    sl = ROOT / f'sensor_list_{g}.txt'
+    sl = hydra_paths.SENSOR_DIR / f'sensor_list_{g}.txt'
     if sl.exists():
         n = len([x for x in sl.read_text().split() if x])
         print(f'    ok       {sl.name} ({n} sensors)')
@@ -301,7 +302,7 @@ elif not ok:
     print('  fix what is marked MISSING, BROKEN or BOUNDS above, then rerun.')
 else:
     for g in [x for x in gliders
-              if not (ROOT / f'sensor_list_{x}.txt').exists()]:
+              if not (hydra_paths.SENSOR_DIR / f'sensor_list_{x}.txt').exists()]:
         print(f'  GLIDER={g} python 00_build_sensor_list.py')
     print('  python run_gliders.py        # all gliders, all steps')
     print('  (or one at a time: GLIDER=<name> python 01_process_to_nc.py)')

@@ -13,10 +13,11 @@
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.join(__dirname, "..");
-const MONITOR_STATE = path.join(ROOT, "state", "monitor.json");
-const DOWNLOAD_STATE = path.join(ROOT, "state", "download_state.json");
-const MANIFEST = path.join(ROOT, "state", "download_manifest.json");
+const paths = require("./paths");
+
+const MONITOR_STATE = path.join(paths.stateDir, "monitor.json");
+const DOWNLOAD_STATE = path.join(paths.stateDir, "download_state.json");
+const MANIFEST = path.join(paths.stateDir, "download_manifest.json");
 
 const MAX_TRACK_POINTS = 5000;
 
@@ -141,7 +142,7 @@ function buildModel(config) {
 
 function renderStatus(config) {
     const model = buildModel(config);
-    const outDir = config.monitor?.outputDir || path.join(ROOT, "public");
+    const outDir = config.monitor?.outputDir || paths.wwwDir;
     fs.mkdirSync(outDir, { recursive: true });
     const json = JSON.stringify(model).replace(/</g, "\\u003c");
     const html = TEMPLATE.replace("/*__DATA__*/null", json);

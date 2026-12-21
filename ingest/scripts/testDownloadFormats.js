@@ -15,6 +15,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+require("../src/paths"); // HYDRA_HOME first, then the SDK
 const sfmc = require("sfmc");
 
 const gliderName = process.argv[2] || "selkie";

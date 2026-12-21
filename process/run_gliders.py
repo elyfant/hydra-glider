@@ -43,14 +43,15 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent      # the CODE folder (scripts run from here)
+import hydra_paths
 
 
 def known_gliders():
     '''Every glider with a deployment yml - that file is the only thing
     that makes a glider "configured" as far as the pipeline cares.'''
     return sorted(p.stem.replace('deployment_', '')
-                  for p in ROOT.glob('deployment_*.yml'))
+                  for p in hydra_paths.MISSION_DIR.glob('deployment_*.yml'))
 
 
 def as_bool(v):
@@ -126,7 +127,7 @@ GLIDERS = [g.strip() for item in GLIDERS for g in item.split(',') if g.strip()]
 
 if not GLIDERS:
     raise SystemExit(f'no gliders. Either pass -g <name>, or add a '
-                     f'deployment_<glider>.yml to {ROOT}')
+                     f'deployment_<glider>.yml to {hydra_paths.MISSION_DIR}')
 
 unknown = [g for g in GLIDERS if g not in known_gliders()]
 if unknown:
@@ -157,8 +158,8 @@ print(f'scripts  : {", ".join(SCRIPTS_TO_RUN)}')
 if args.list:
     raise SystemExit(0)
 
-LOGS = ROOT / 'logs'
-LOGS.mkdir(exist_ok=True)
+LOGS = hydra_paths.LOG_DIR
+LOGS.mkdir(parents=True, exist_ok=True)
 _print_lock = threading.Lock()
 _stamp = dt.datetime.now().strftime('%Y%m%d-%H%M')
 

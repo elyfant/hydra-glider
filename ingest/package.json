@@ -13,6 +13,6 @@
   "author": "Fiona Elliott",
   "license": "ISC",
   "dependencies": {
-    "sfmc": "file:../../external/vendors/sfmc"
+    "sfmc": "file:../../../external/vendors/sfmc"
   }
 }

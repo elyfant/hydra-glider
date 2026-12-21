@@ -1,13 +1,9 @@
 const fs = require("fs");
 const path = require("path");
+const paths = require("./paths");
 
 function loadConfig() {
-    const configPath = path.join(
-        __dirname,
-        "..",
-        "config",
-        "app.json"
-    );
+    const configPath = paths.appConfigPath;
 
     if (!fs.existsSync(configPath)) {
         throw new Error(
@@ -73,7 +69,7 @@ function loadConfig() {
         );
     }
 
-    if (!config.download.localBasePath) {
+    if (!config.download.localBasePath && !paths.dataRoot) {
         throw new Error(
             "Configuration error: missing download.localBasePath"
         );
@@ -87,6 +83,11 @@ function loadConfig() {
             "Configuration error: download.folders must be a non-empty array"
         );
     }
+
+    // "~" is not expanded by path.join, so do it here. With HYDRA_HOME set
+    // the download folder can be left out and defaults to $HYDRA_HOME/data.
+    config.download.localBasePath =
+        paths.expandHome(config.download.localBasePath) || paths.dataRoot;
 
     return config;
 }

@@ -3,21 +3,12 @@ const path = require("path");
 const os = require("os");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
+const paths = require("./paths");
 const sfmc = require("sfmc");
 
-const STATE_FILE = path.join(
-    __dirname,
-    "..",
-    "state",
-    "download_state.json"
-);
+const STATE_FILE = path.join(paths.stateDir, "download_state.json");
 
-const MANIFEST_FILE = path.join(
-    __dirname,
-    "..",
-    "state",
-    "download_manifest.json"
-);
+const MANIFEST_FILE = path.join(paths.stateDir, "download_manifest.json");
 
 /*
  * NOTE ON APPROACH (2026-07-21):

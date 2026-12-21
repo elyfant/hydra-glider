@@ -76,7 +76,8 @@ GLIDER = os.environ.get('GLIDER', 'selkie')
 
 # Where the VM keeps the incoming stream. Used when the layout is 'vm', and
 # one of the two places auto-detect looks for data.
-VM_DATA_ROOT = '~/data/rt-data'
+import hydra_paths                  # HYDRA_HOME layout, see hydra_paths.py
+VM_DATA_ROOT = hydra_paths.VM_DATA_ROOT
 
 # ============================================================
 #   THE TWO KNOBS  (this is what you set)
@@ -100,6 +101,10 @@ if _MACHINE not in ('local', 'vm', 'auto'):
 if _DATATYPE not in ('realtime', 'recovered', 'auto'):
     raise SystemExit(f"DATATYPE must be 'realtime', 'recovered' or 'auto', "
                      f"got {DATATYPE!r}")
+
+# With HYDRA_HOME set the data is always in the <glider>/from-glider layout.
+if hydra_paths.HYDRA_HOME and _MACHINE == 'auto':
+    _MACHINE = 'vm'
 
 _HERE = Path(__file__).resolve().parent
 _LOCAL_INBOX = _HERE / 'data' / f'{GLIDER}-from-glider'
@@ -179,7 +184,7 @@ else:
 if LAYOUT not in ('vm', 'local'):
     raise SystemExit(f'DATA_LAYOUT must be "vm" or "local", got {LAYOUT!r}')
 
-DATA = DATA_DIR = ROOT / 'data'      # repo data: bathymetry, and the glider
+DATA = DATA_DIR = hydra_paths.DATA_DIR   # shared data: bathymetry, and the glider
                                      # folders too when LAYOUT == 'local'
 
 _root_env = os.environ.get('GLIDER_DATA_ROOT')
@@ -217,8 +222,8 @@ BATHY_XYZ_DIR = DATA / 'bathymetry_xyz'      # ASCII "lon lat depth" grids
 BATHY_IMG_DIR = DATA / 'bathymetry_image'    # map image + a .bounds sidecar
 
 # ---- per-glider inputs (hand-made / written by 00) ----------------------
-DEPLOYMENT = ROOT / f'deployment_{GLIDER}.yml'
-SENSORLIST = ROOT / f'sensor_list_{GLIDER}.txt'
+DEPLOYMENT = hydra_paths.MISSION_DIR / f'deployment_{GLIDER}.yml'
+SENSORLIST = hydra_paths.SENSOR_DIR / f'sensor_list_{GLIDER}.txt'
 
 # ---- per-glider outputs: always in the repo, both modes -----------------
 CACHE        = DATA_ROOT / 'cache'           # dbdreader .cac files: ONE folder
@@ -227,20 +232,20 @@ CACHE        = DATA_ROOT / 'cache'           # dbdreader .cac files: ONE folder
                                              # deployments. Files are named by
                                              # sensor-list CRC, so gliders can
                                              # share them; they are only read.
-RAWNC        = ROOT / 'rawnc' / GLIDER
+RAWNC        = hydra_paths.PRODUCTS_DIR / 'rawnc' / GLIDER
 RAWNC_SEG    = RAWNC / 'segments'            # ARCHIVE: one .nc per binary
                                              # segment. Only 01 writes here,
                                              # and only ever adds.
 RAWNC_WORK   = RAWNC / '_mergework'          # disposable copy the merge is
                                              # allowed to consume
 RAWNC_MERGED = RAWNC / 'merged'
-L0_TS        = ROOT / 'L0-timeseries' / GLIDER
-L0_PROFILES  = ROOT / 'L0-profiles' / GLIDER
-L0_GRID      = ROOT / 'L0-gridfiles' / GLIDER
-L0_LOGS      = ROOT / 'L0-logs' / GLIDER     # parsed surface dialogs (03)
-PLOTS        = ROOT / 'plots' / GLIDER
-HTML         = ROOT / 'interactive' / GLIDER
-STATE        = ROOT / '.state' / GLIDER      # stage fingerprints,
+L0_TS        = hydra_paths.PRODUCTS_DIR / 'L0-timeseries' / GLIDER
+L0_PROFILES  = hydra_paths.PRODUCTS_DIR / 'L0-profiles' / GLIDER
+L0_GRID      = hydra_paths.PRODUCTS_DIR / 'L0-gridfiles' / GLIDER
+L0_LOGS      = hydra_paths.PRODUCTS_DIR / 'L0-logs' / GLIDER     # parsed surface dialogs (03)
+PLOTS        = hydra_paths.PRODUCTS_DIR / 'plots' / GLIDER
+HTML         = hydra_paths.HTML_ROOT / GLIDER
+STATE        = hydra_paths.STATE_ROOT / GLIDER      # stage fingerprints,
                                              # segments.csv, *_used files
 
 for _d in (DATA, BATHY_XYZ_DIR, BATHY_IMG_DIR, CACHE, RAWNC_SEG,
@@ -276,7 +281,8 @@ def where(verbose=True):
         + ('' if DATA_GLIDER.exists() else '   <-- MISSING'),
         f'  dialogs  : {GLIDER_LOGS}'
         + ('' if GLIDER_LOGS.exists() else '   <-- MISSING'),
-        f'outputs    : {ROOT}',
+        f'outputs    : {hydra_paths.PRODUCTS_DIR}'
+        + (f'   (HYDRA_HOME={hydra_paths.HYDRA_HOME})' if hydra_paths.HYDRA_HOME else ''),
         f'dep. start : {deployment_start() or "not in yml - no date filter"}'
         + ('' if FILE_FILTER else '   (GLIDER_FILE_FILTER=0: filter OFF)'),
     ]
@@ -434,7 +440,7 @@ def deployment_start(glider=None):
     if g in _DEP_START:
         return _DEP_START[g]
     start = None
-    yml = ROOT / f'deployment_{g}.yml'
+    yml = hydra_paths.MISSION_DIR / f'deployment_{g}.yml'
     if yml.exists():
         import yaml
         try:
@@ -910,7 +916,7 @@ if __name__ == '__main__':
           f'{"" if SENSORLIST.exists() else "   <-- MISSING, run 00"}')
 
     _known = sorted(p.stem.replace('deployment_', '')
-                    for p in ROOT.glob('deployment_*.yml'))
+                    for p in hydra_paths.MISSION_DIR.glob('deployment_*.yml'))
     if len(_known) > 1:
         print(f'\ngliders configured here: {", ".join(_known)}')
         print(f'  run another one with:  '

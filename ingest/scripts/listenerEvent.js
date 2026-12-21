@@ -1,3 +1,4 @@
+require("../src/paths"); // HYDRA_HOME first, then the SDK
 const sfmc = require("sfmc");
 const glider = "durin";
 

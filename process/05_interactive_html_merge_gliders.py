@@ -56,7 +56,7 @@ print(f'link style : {PREFIX or "relative"}   [{_why}]')
 
 def known_gliders():
     return sorted(p.stem.replace('deployment_', '')
-                  for p in config.ROOT.glob('deployment_*.yml'))
+                  for p in config.hydra_paths.MISSION_DIR.glob('deployment_*.yml'))
 
 
 names = list(GLIDERS) if GLIDERS else known_gliders()
