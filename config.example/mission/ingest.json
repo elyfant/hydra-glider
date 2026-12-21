@@ -1,0 +1,17 @@
+{
+    "download": {
+        "folders": [
+            "from-glider",
+            "archive",
+            "logs"
+        ],
+        "filter": ""
+    },
+    "barentswatch": {
+        "enabled": false
+    },
+    "narval": {
+        "enabled": false
+    },
+    "logging": {}
+}

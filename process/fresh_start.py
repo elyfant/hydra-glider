@@ -80,7 +80,7 @@ print(f'\n  python {sys.version.split()[0]} at {sys.executable}')
 #   ============================================================
 hdr('2. shared folders')
 for d in SHARED:
-    p = hydra_paths.DATA_DIR.parent / d if hydra_paths.HYDRA_HOME else ROOT / d
+    p = hydra_paths.HYDRA_HOME / d
     existed = p.exists()
     p.mkdir(parents=True, exist_ok=True)
     print(f'  {"kept  " if existed else "made  "} {d}/')
@@ -178,7 +178,7 @@ for g in gliders:
     # the inbox is wherever config says it is: inside the repo on a laptop,
     # out under ~/data/rt-data on the VM. Guessing a repo path here is what
     # made this section lie about the VM.
-    inbox = Path(i['inbox']) if i.get('inbox') else ROOT / 'data' / f'{g}-from-glider'
+    inbox = Path(i['inbox']) if i.get('inbox') else hydra_paths.DATA_DIR / f'{g}-from-glider'
     flight, sci = i.get('flight', 'sbd'), i.get('sci', 'tbd')
 
     def _count(d, ext):
@@ -230,7 +230,7 @@ for g in gliders:
             if not (a_fl or a_sc):
                 ok = False
 
-    lg = Path(i['logs']) if i.get('logs') else ROOT / 'data' / f'{g}-logs'
+    lg = Path(i['logs']) if i.get('logs') else hydra_paths.DATA_DIR / f'{g}-logs'
     logs = ([p for p in lg.rglob('*')
              if p.is_file() and not p.name.startswith('.')]
             if lg.exists() else [])
@@ -241,7 +241,7 @@ for g in gliders:
         print(f'    empty    {lg}  - surface dialogs go here (optional; '
               f'without them the Logs/Battery tabs are skipped)')
 
-    cache = Path(i['cache']) if i.get('cache') else ROOT / 'cache'
+    cache = Path(i['cache']) if i.get('cache') else hydra_paths.DATA_DIR / 'cache'
     n_cac = len(list(cache.glob('*.cac'))) + len(list(cache.glob('*.CAC')))
     print(f'    {"ok      " if n_cac else "empty   "} {cache}  '
           f'({n_cac} *.cac)')
@@ -306,8 +306,8 @@ else:
         print(f'  GLIDER={g} python 00_build_sensor_list.py')
     print('  python run_gliders.py        # all gliders, all steps')
     print('  (or one at a time: GLIDER=<name> python 01_process_to_nc.py)')
-    if any((ROOT / 'data' / f'{g}-logs').exists()
-           and any((ROOT / 'data' / f'{g}-logs').iterdir()) for g in gliders):
+    if any((hydra_paths.DATA_DIR / f'{g}-logs').exists()
+           and any((hydra_paths.DATA_DIR / f'{g}-logs').iterdir()) for g in gliders):
         print('  GLIDER=<name> python 03_parse_logs.py   # surface dialogs')
     print('\\n  set GLIDERS in run_gliders.py to the list above.')
 

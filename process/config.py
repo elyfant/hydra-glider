@@ -103,7 +103,7 @@ if _DATATYPE not in ('realtime', 'recovered', 'auto'):
                      f"got {DATATYPE!r}")
 
 # With HYDRA_HOME set the data is always in the <glider>/from-glider layout.
-if hydra_paths.HYDRA_HOME and _MACHINE == 'auto':
+if _MACHINE == 'auto':
     _MACHINE = 'vm'
 
 _HERE = Path(__file__).resolve().parent
@@ -282,7 +282,7 @@ def where(verbose=True):
         f'  dialogs  : {GLIDER_LOGS}'
         + ('' if GLIDER_LOGS.exists() else '   <-- MISSING'),
         f'outputs    : {hydra_paths.PRODUCTS_DIR}'
-        + (f'   (HYDRA_HOME={hydra_paths.HYDRA_HOME})' if hydra_paths.HYDRA_HOME else ''),
+        + f'   (HYDRA_HOME={hydra_paths.HYDRA_HOME})',
         f'dep. start : {deployment_start() or "not in yml - no date filter"}'
         + ('' if FILE_FILTER else '   (GLIDER_FILE_FILTER=0: filter OFF)'),
     ]
