@@ -34,6 +34,24 @@ $HYDRA_HOME/
 Typical values: ship server `HYDRA_HOME=/var/lib/hydra-glider`; Mac
 `HYDRA_HOME=~/Projects/<project>`. Example config: `config.example/`.
 
+## Cruises and the server layout
+A cruise is named `VESSEL-YYNN`: vessel in capitals, `YY` the year, `NN` the
+cruise's sequence number in that year (`HYDRA-2623`, `DAGON-2605`).
+On the ship server each cruise is one folder; what outlives a cruise is shared:
+
+```
+/var/lib/hydra-glider/            (or $HYDRA_ROOT)
+├── shared/{cache,secrets}/       *.cac files and SFMC login, used by every cruise
+├── cruises/HYDRA-2623/           = HYDRA_HOME for that cruise
+└── current -> cruises/HYDRA-2623 services use HYDRA_HOME=/var/lib/hydra-glider/current
+```
+Create one with `deploy/new_cruise.sh` (see `--help`):
+```bash
+deploy/new_cruise.sh HYDRA-2701 --gliders selkie:1104,unit_1272:1272 --start 2027-01-15 --set-current
+```
+It never overwrites a cruise. Switching cruise = `--set-current` (or re-point
+`current`) and restart the services. The old cruise stays on disk untouched.
+
 ## Starting a deployment
 1. Copy `config.example/mission/` to `$HYDRA_HOME/config/mission/`.
 2. One `deployment_<glider>.yml` per glider. The file name must equal
