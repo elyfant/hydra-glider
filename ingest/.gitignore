@@ -26,3 +26,6 @@ Thumbs.db
 public/
 scratch/
 downloads/
+
+# proprietary SFMC SDK, copied or linked here by hand (not in git)
+vendor/

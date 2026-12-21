@@ -40,9 +40,9 @@ Nothing about a cruise or its data lives in this repo.
 
 ## Requirements and things not in this repo
 - **The SFMC Node.js SDK is proprietary** (Teledyne Webb Research, from a
-  licensed SFMC installation) and is not included. `ingest/package.json`
-  points at a local copy (`file:../../../external/vendors/sfmc`); change that
-  path to wherever you keep it. Install its own dependencies first.
+  licensed SFMC installation) and is not included. Put a copy (or a symlink)
+  at `ingest/vendor/sfmc/` (that folder is gitignored) and run `npm install`
+  inside it first, so its own dependencies are present.
 - An SFMC account with API access, and the matching `*.cac` cache files.
 - The SDK currently turns TLS certificate checking off through the login
   file's `tlsRejectUnauthorized` setting. Prefer trusting the SFMC server's CA
