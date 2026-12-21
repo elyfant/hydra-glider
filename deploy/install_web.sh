@@ -56,6 +56,8 @@ EOT
 
 if [ "$PRINT" = 1 ]; then conf; exit 0; fi
 
+# on Debian nginx is in /usr/sbin, which is not on a normal user's PATH
+PATH="$PATH:/usr/sbin:/usr/local/sbin"
 command -v nginx >/dev/null || die "nginx not installed: sudo apt install --no-install-recommends nginx"
 [ -d "$ROOT/current/www" ]  || die "$ROOT/current/www missing: run deploy/new_cruise.sh ... --set-current"
 
