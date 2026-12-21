@@ -5,8 +5,9 @@
 
 - `deployment_<glider>.yml` -- one per glider. The file name is the SFMC glider
   name and IS the glider list for both ingest and process; it must match
-  `metadata.glider_name` inside. `metadata.deployment_start` is the first
-  date to download from.
+  `metadata.glider_name` inside. `metadata.deployment_start` is the date
+  processing starts from: earlier files are ignored. (Ingest carries it as
+  `initialModifiedAfter`, but downloads are not yet limited by it.)
 - `battery_*.json` -- battery model and scenarios.
 - `ingest.json` -- download folders and forwarding switches. Download
   location is NOT set here: it is always `$HYDRA_HOME/data`.

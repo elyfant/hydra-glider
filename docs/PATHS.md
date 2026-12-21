@@ -64,3 +64,9 @@ It never overwrites a cruise. Switching cruise = `--set-current` (or re-point
 - `ingest` writes `data/` and `state/ingest/`; `process` only *reads* `data/`.
 - Sensor lists are generated (by `00_build_sensor_list.py`); never edit them.
 - `~` in paths is expanded; no hardcoded home paths.
+
+## Running as a service (server)
+`deploy/install_ingest_service.sh` installs a systemd unit `hydra-ingest`
+(starts at boot, restarts on failure, runs with `HYDRA_HOME=<root>/current`).
+Logs: `journalctl -u hydra-ingest -f`. After switching `current` to a new
+cruise: `sudo systemctl restart hydra-ingest`.
