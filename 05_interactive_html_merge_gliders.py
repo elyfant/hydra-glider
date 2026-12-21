@@ -37,6 +37,12 @@ import datetime as dt
 HTML_ROOT = config.HTML.parent          # interactive/  (config.HTML is per glider)
 OUT = HTML_ROOT / OUT_NAME
 
+# Environment override, so a Mac can open the pages straight from disk
+# (file://) without editing this file:  export LINK_PREFIX=""   -> relative.
+import os
+if 'LINK_PREFIX' in os.environ:
+    LINK_PREFIX = os.environ['LINK_PREFIX']
+
 # Derive the prefix from the folder name rather than hardcoding
 # '/interactive/', so renaming the folder cannot silently break the links.
 if LINK_PREFIX == 'auto':
