@@ -1,0 +1,24 @@
+# secrets and local config never go in git
+local.json
+config/secrets/
+.env
+
+# environments and caches
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# data and generated products (live under $HYDRA_HOME, not in the repo)
+data/
+state/
+products/
+www/
+logs/
+*.nc
+*.sbd
+*.tbd
+*.dbd
+*.ebd
+*.cac
