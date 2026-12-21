@@ -43,6 +43,8 @@ Nothing about a cruise or its data lives in this repo.
   licensed SFMC installation) and is not included. Put a copy (or a symlink)
   at `ingest/vendor/sfmc/` (that folder is gitignored) and run `npm install`
   inside it first, so its own dependencies are present.
+- `unzip` on the machine running ingest (it unpacks SFMC downloads);
+  on Debian: `sudo apt install --no-install-recommends unzip`.
 - An SFMC account with API access, and the matching `*.cac` cache files.
 - The SDK currently turns TLS certificate checking off through the login
   file's `tlsRejectUnauthorized` setting. Prefer trusting the SFMC server's CA

@@ -63,6 +63,7 @@ EOT
 if [ "$PRINT" = 1 ]; then unit; exit 0; fi
 
 [ -n "$NODE" ]                                  || die "node not found"
+command -v unzip >/dev/null                      || die "unzip not found (sudo apt install unzip): the ingester needs it to unpack downloads"
 [ -f "$REPO/ingest/src/index.js" ]              || die "ingest code not found in $REPO"
 [ -d "$ROOT/current" ]                          || die "$ROOT/current missing: run deploy/new_cruise.sh ... --set-current"
 [ -f "$ROOT/shared/secrets/local.json" ]        || die "SFMC login missing: $ROOT/shared/secrets/local.json"
