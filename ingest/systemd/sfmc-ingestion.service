@@ -1,0 +1,16 @@
+[Unit]
+Description=SFMC glider ingestion + status page
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/fel063/projects/SFMC/sfmc_ingestion
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --who=sfmc-ingestion --why="glider data sync" /home/fel063/.nvm/versions/node/v20.20.0/bin/node src/index.js
+Restart=always
+RestartSec=30
+StandardOutput=append:/home/fel063/projects/SFMC/sfmc_ingestion/logs/index.log
+StandardError=append:/home/fel063/projects/SFMC/sfmc_ingestion/logs/index.log
+
+[Install]
+WantedBy=default.target

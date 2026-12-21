@@ -1,0 +1,15 @@
+{
+    "sfmc": {
+        "gliders": [
+            "unit-123",
+            "unit-124"
+        ]
+    },
+    "barentswatch": {
+        "enabled": false
+    },
+    "narval": {
+        "enabled": false
+    },
+    "logging": {}
+}
