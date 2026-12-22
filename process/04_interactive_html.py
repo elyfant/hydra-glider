@@ -662,22 +662,14 @@ def scatter_fig(ts, varlist, default, title):
                     colorbar=dict(title=cd, thickness=12)),
         hovertemplate='%{x}<br>%{y}<extra></extra>', showlegend=False))
 
+    # The dropdowns used to carry a full copy of every column inside each
+    # button (x, y and colour = 3 copies, ~30 MB, enough to crash a phone).
+    # Now the buttons are 'skip' buttons that only fire an event; the data
+    # lives ONCE in a JS object (see scatter_js) and a handler applies it.
     def menu(kind, active, x):
-        b = []
-        for v in have:
-            if kind == 'x':
-                args = [{'x': [cols[v]]}, {'xaxis.title.text': v}]
-            elif kind == 'y':
-                args = [{'y': [cols[v]]},
-                        {'yaxis.title.text': v,
-                         'yaxis.autorange': 'reversed' if v == 'depth' else True}]
-            else:
-                args = [{'marker.color': [num(v)],
-                         'marker.colorscale': [scale_for(v)],
-                         'marker.colorbar.title.text': v}, {}]
-            b.append(dict(label=v, method='update', args=args))
-        return dict(buttons=b, direction='down', showactive=True, x=x,
-                    xanchor='left', y=1.10, yanchor='top',
+        b = [dict(label=v, method='skip', args=[]) for v in have]
+        return dict(name=kind, buttons=b, direction='down', showactive=True,
+                    x=x, xanchor='left', y=1.10, yanchor='top',
                     active=have.index(active))
 
     fig.update_layout(
@@ -695,7 +687,27 @@ def scatter_fig(ts, varlist, default, title):
     fig.update_yaxes(title_text=yd)
     if yd == 'depth':
         fig.update_yaxes(autorange='reversed')
+    fig._sci_data = dict(cols=cols, scales={v: scale_for(v) for v in have})
     return fig
+
+
+def scatter_js(fig, div_id):
+    '''<script> wiring the skip-button dropdowns of scatter_fig to the data.'''
+    d = fig._sci_data
+    j = lambda o: json.dumps(o, separators=(',', ':'),
+                             default=lambda q: q.tolist()
+                             if hasattr(q, 'tolist') else str(q))
+    return ('<script>(function(){var C=' + j(d['cols']) + ',S=' + j(d['scales'])
+            + ';var gd=document.getElementById("' + div_id + '");'
+            'function go(){gd.on("plotly_buttonclicked",function(e){'
+            'var k=e.menu.name,v=e.button.label;'
+            'if(k=="x")Plotly.update(gd,{x:[C[v]]},{"xaxis.title.text":v});'
+            'else if(k=="y")Plotly.update(gd,{y:[C[v]]},{"yaxis.title.text":v,'
+            '"yaxis.autorange":v=="depth"?"reversed":true});'
+            'else Plotly.update(gd,{"marker.color":[C[v]],'
+            '"marker.colorscale":[S[v]],"marker.colorbar.title.text":v});});}'
+            'if(gd.on)go();else window.addEventListener("load",go);})();'
+            '</script>')
 
 
 #%% ============================================================
@@ -1041,7 +1053,11 @@ def masked_curtain(lon, lat, z, F, keep):
     Y = np.broadcast_to(la, (z.size, la.size)).astype(float).copy()
     Z = np.broadcast_to(-z[:, None], X.shape).astype(float).copy()
     Z[~np.isfinite(f)] = np.nan
-    return X, Y, Z, f
+    # Rounded: these arrays are repeated in every button and slider step, so
+    # float64 noise (17 digits) was most of the page weight. 4 dp of degrees
+    # is ~10 m, 1 dp of depth is 10 cm: far below the data's own resolution.
+    return (np.round(X, 4), np.round(Y, 4), np.round(Z, 1),
+            np.round(f, 3))
 
 
 def _stamp(x):
@@ -1100,26 +1116,22 @@ def curtain_fig(grid, ts, terrain):
         hovertemplate='%{x:.4f}, %{y:.4f}<br>%{z:.0f} m<br>'
                       '%{surfacecolor:.3f}<extra></extra>'))
 
-    # switching variable resets the view to the whole period
-    var_buttons = []
-    for v in have:
-        vlo, vhi = clim(fields[v])
-        _, _, Zv, Fv = masked_curtain(lon, lat, z, fields[v], windows[0][1])
-        var_buttons.append(dict(
-            label=v, method='restyle',
-            args=[{'z': [Zv], 'surfacecolor': [Fv],
-                   'colorscale': [stepped(scale_for(v))],
-                   'cmin': vlo, 'cmax': vhi,
-                   'colorbar.title.text': v}, [cur_i]]))
+    # The variable buttons and period slider used to carry full copies of the
+    # curtain in every step (tens of MB, enough to crash a phone). Now they are
+    # 'skip' controls; the data is stored ONCE and curtain_js() redraws.
+    # Switching variable resets the view to the whole period.
+    var_buttons = [dict(label=v, method='skip', args=[]) for v in have]
+    steps = [dict(label=lbl, method='skip', args=[]) for lbl, _ in windows]
+    fig._curtain = dict(
+        lon=np.round(lon, 4), lat=np.round(lat, 4), z=np.round(z, 1),
+        fields={v: np.round(fields[v], 3) for v in have},
+        scales={v: stepped(scale_for(v)) for v in have},
+        clims={v: list(clim(fields[v])) for v in have},
+        windows=[[int(np.flatnonzero(k)[0]), int(np.flatnonzero(k)[-1])]
+                 for _, k in windows],
+        cur=cur_i)
 
-    steps = []
-    for lbl, keep in windows:
-        Xw, Yw, Zw, Fw = masked_curtain(lon, lat, z, fields[first], keep)
-        steps.append(dict(label=lbl, method='restyle',
-                          args=[{'x': [Xw], 'y': [Yw], 'z': [Zw],
-                                 'surfacecolor': [Fw]}, [cur_i]]))
-
-    menus = [dict(buttons=var_buttons, direction='down', showactive=True,
+    menus = [dict(name='var', buttons=var_buttons, direction='down', showactive=True,
                   x=0, xanchor='left', y=1.0, yanchor='top')]
     if ti is not None:
         menus.append(dict(buttons=[
@@ -1149,6 +1161,43 @@ def curtain_fig(grid, ts, terrain):
                    yref='container', y=0.985, yanchor='top',
                    x=0.5, xanchor='center'))
     return fig
+
+
+def curtain_js(fig, div_id):
+    '''<script> that redraws the 3D curtain from one shared copy of the data.'''
+    d = fig._curtain
+    j = lambda o: json.dumps(o, separators=(',', ':'),
+                             default=lambda q: q.tolist()
+                             if hasattr(q, 'tolist') else str(q))
+    # NaN is not JSON: map to null
+    def clean(o):
+        if isinstance(o, np.ndarray):
+            return np.where(np.isfinite(o), o, None).tolist() \
+                if o.dtype.kind == 'f' else o.tolist()
+        if isinstance(o, dict):
+            return {k: clean(v) for k, v in o.items()}
+        return o
+    D = j(clean(d))
+    return ('<script>(function(){var D=' + D + ',gd=document.getElementById("'
+            + div_id + '"),cur=D.cur,vname=null,win=0;'
+            'function build(v,w){var i0=D.windows[w][0],i1=D.windows[w][1],'
+            'F=D.fields[v],X=[],Y=[],Z=[],G=[];'
+            'for(var r=0;r<D.z.length;r++){var x=[],y=[],z=[],g=[];'
+            'for(var c=i0;c<=i1;c++){var f=F[r][c];x.push(D.lon[c]);'
+            'y.push(D.lat[c]);z.push(f===null?null:-D.z[r]);g.push(f);}'
+            'X.push(x);Y.push(y);Z.push(z);G.push(g);}return[X,Y,Z,G];}'
+            'function draw(v,w){var a=build(v,w);'
+            'Plotly.restyle(gd,{x:[a[0]],y:[a[1]],z:[a[2]],surfacecolor:[a[3]],'
+            'colorscale:[D.scales[v]],cmin:D.clims[v][0],cmax:D.clims[v][1],'
+            '"colorbar.title.text":v},[cur]);}'
+            'function go(){vname=gd.data[cur].name;'
+            'gd.on("plotly_buttonclicked",function(e){'
+            'if(e.menu.name!="var")return;vname=e.button.label;win=0;'
+            'draw(vname,0);Plotly.relayout(gd,{"sliders[0].active":0});});'
+            'gd.on("plotly_sliderchange",function(e){'
+            'draw(vname,e.slider.steps.indexOf(e.step));});}'
+            'if(gd.on)go();else window.addEventListener("load",go);})();'
+            '</script>')
 
 
 def scatter3d_fig(ts, terrain=None):
@@ -2415,10 +2464,10 @@ def build(glider, bathy):
                      '<button onclick="showSub(\'scitab\',0)">scatter</button>'
                      '<button onclick="showSub(\'scitab\',1)">T-S diagram</button>'
                      '</div>'
-                     f'<div class="sub">{embed(sci)}</div>'
+                     f'<div class="sub">{embed(sci, "sci_scatter")}{scatter_js(sci, "sci_scatter")}</div>'
                      f'<div class="sub">{embed(tsd)}</div></div>')
         else:
-            inner = embed(sci)
+            inner = embed(sci, 'sci_scatter') + scatter_js(sci, 'sci_scatter')
         add('Science', inner,
             'drag to zoom | "colour" picks which variable tints the markers')
 
@@ -2430,7 +2479,8 @@ def build(glider, bathy):
 
     cur = curtain_fig(grid, ts, terrain)
     if cur is not None:
-        add('3D', embed(cur),
+        add('3D', embed(cur, 'curtain3d') + (curtain_js(cur, 'curtain3d')
+                                             if hasattr(cur, '_curtain') else ''),
             'drag to rotate, scroll to zoom | the slider picks a time RANGE '
             '(single chunk or several in a row)')
 
