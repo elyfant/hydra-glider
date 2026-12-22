@@ -582,9 +582,17 @@ def sections_fig(grid):
         bar = dict(len=1 / len(have) - 0.03, thickness=11,
                    y=1 - (k + 0.5) / len(have))
 
-        if not np.isfinite([lo, hi]).all() or hi - lo < MIN_LEVEL_SPAN:
-            # constant or empty field -> contours would be blank
-            print(f'   {v}: constant or empty, using a heatmap')
+        # Plotly's contour code throws ("findEmpties iterated with no new
+        # neighbors") when whole time columns are empty, and that one error
+        # blanks EVERY panel in the tab. Heatmaps cope with gaps.
+        has_empty_cols = not np.isfinite(Z).any(axis=0).all()
+
+        if (not np.isfinite([lo, hi]).all() or hi - lo < MIN_LEVEL_SPAN
+                or has_empty_cols):
+            # constant, empty or gappy field -> contours would be blank/crash
+            why = ('has empty time columns' if has_empty_cols
+                   else 'constant or empty')
+            print(f'   {v}: {why}, using a heatmap')
             fig.add_trace(go.Heatmap(
                 z=Z, x=xdt, y=depths, colorscale=cs, zmin=lo, zmax=hi,
                 colorbar=bar,
