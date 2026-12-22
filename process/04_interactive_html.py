@@ -2236,7 +2236,7 @@ def battery_fig(b, series, dives):
 #   ============================================================
 PAGE = '''<!doctype html><html><head><meta charset="utf-8">
 <title>@@glider@@ - glider data</title>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="../../assets/plotly.min.js"></script>
 <style>
  :root{--bg:#fafafa;--fg:#222;--hdr:#354370;--nav:#e8ecef;--hint:#666}
  body{font-family:system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg)}
@@ -2499,6 +2499,14 @@ def build(glider, bathy):
         html = html.replace(f'@@{k}@@', str(v))
 
     out = OUT_DIR / f'{glider}.html'
+    # plotly.js is served from our own www/assets (the ship network may have
+    # no internet, so no CDN). Taken from the installed plotly package.
+    import plotly.offline as _po
+    assets = out.parent.parent.parent / 'assets'
+    assets.mkdir(parents=True, exist_ok=True)
+    js = assets / 'plotly.min.js'
+    if not js.exists() or js.stat().st_size < 1_000_000:
+        js.write_text(_po.get_plotlyjs(), encoding='utf-8')
     out.write_text(html)
     print(f'   -> {out}  ({out.stat().st_size/1e6:.1f} MB)')
     return out

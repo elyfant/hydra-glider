@@ -179,6 +179,9 @@ function fmtAge(h){if(h==null)return 'never';if(h<1)return Math.round(h*60)+' mi
  if(h<48)return h.toFixed(1)+' h ago';return (h/24).toFixed(1)+' d ago';}
 function cls(h){return h==null?'bad':h>M.deadHours?'bad':h>M.staleHours?'warn':'ok';}
 function dm(v,pos,neg){const a=Math.abs(v),d=Math.floor(a);return d+'\\u00b0 '+((a-d)*60).toFixed(3)+"' "+(v>=0?pos:neg);}
+if(typeof L==='undefined'){ // no internet for Leaflet: keep the tables working
+ const stub=new Proxy(function(){},{get:()=>stub,apply:()=>stub});window.L=stub;
+ document.getElementById('map').innerHTML='<p style="padding:12px" class="muted">Map unavailable (needs internet). Positions are in the table below.</p>';}
 const map=L.map('map');
 // GEBCO bathymetry (WMS, needs internet). OpenStreetMap tiles are refused when
 // the page is opened from disk, so they are not the default.
