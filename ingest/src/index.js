@@ -1,6 +1,7 @@
 const { loadConfig } = require("./config");
 const sfmc = require("sfmc");
 const monitor = require("./monitor");
+const { queueProcessing } = require("./processing");
 const {
     downloadGliderFiles
 } = require("./downloadGliderFiles");
@@ -300,6 +301,9 @@ async function processDownloadQueue(
             console.log(
                 JSON.stringify(result, null, 2)
             );
+            if (result.downloadedCount > 0) {
+                queueProcessing(gliderName, config);
+            }
             await refreshStatus(gliderName, config);
         } catch (error) {
             await refreshStatus(gliderName, config);
@@ -451,6 +455,11 @@ async function main() {
         gliderNames,
         config
     );
+
+    /* Catch up on anything that arrived while we were not running. */
+    for (const gliderName of gliderNames) {
+        queueProcessing(gliderName, config);
+    }
 
     /*
      * Status page: first render now, then re-poll on a timer so the page

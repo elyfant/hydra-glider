@@ -2557,7 +2557,10 @@ def build(glider, bathy):
     js = assets / 'plotly.min.js'
     if not js.exists() or js.stat().st_size < 1_000_000:
         js.write_text(_po.get_plotlyjs(), encoding='utf-8')
-    out.write_text(html)
+    # write then rename, so a browser never loads a half-written page
+    tmp = out.with_suffix('.tmp')
+    tmp.write_text(html)
+    tmp.replace(out)
     print(f'   -> {out}  ({out.stat().st_size/1e6:.1f} MB)')
     return out
 

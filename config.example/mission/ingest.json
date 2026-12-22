@@ -13,5 +13,9 @@
     "narval": {
         "enabled": false
     },
-    "logging": {}
+    "logging": {},
+    "processing": {
+        "enabled": true,
+        "timeoutMinutes": 20
+    }
 }

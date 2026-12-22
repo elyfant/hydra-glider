@@ -75,3 +75,8 @@ cruise: `sudo systemctl restart hydra-ingest`.
 `deploy/install_web.sh` installs an nginx site (default port 8080) that serves
 only `<root>/current/www/`, read-only: `/` redirects to `/status/`, and the
 interactive pages are under `/interactive/`.
+
+## Automatic processing
+The ingester rebuilds a glider's pages (`run_gliders.py -g <glider>`) whenever
+a download brings new files, and once for every glider when it starts. It needs
+`process/.venv`. Turn off or tune with the `processing` block in `ingest.json`.
