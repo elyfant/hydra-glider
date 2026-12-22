@@ -80,3 +80,9 @@ interactive pages are under `/interactive/`.
 The ingester rebuilds a glider's pages (`run_gliders.py -g <glider>`) whenever
 a download brings new files, and once for every glider when it starts. It needs
 `process/.venv`. Turn off or tune with the `processing` block in `ingest.json`.
+
+## Archiving a finished cruise
+`deploy/archive_cruise.sh <ID>` writes `<root>/archive/<ID>.tar.gz` and a
+checksum, includes the `.cac` cache, leaves out the SFMC login, verifies by
+unpacking, and deletes nothing. Stop `hydra-ingest` (or switch cruise) first,
+and copy the archive off the server.
