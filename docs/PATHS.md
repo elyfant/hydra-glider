@@ -86,3 +86,9 @@ a download brings new files, and once for every glider when it starts. It needs
 checksum, includes the `.cac` cache, leaves out the SFMC login, verifies by
 unpacking, and deletes nothing. Stop `hydra-ingest` (or switch cruise) first,
 and copy the archive off the server.
+
+## Abort alerts (Signal)
+The ingester sends one Signal message for each new abort, seen live in the
+surface dialog or in a downloaded log. It needs `signal-cli` and
+`config/secrets/alerts.json` (format at the top of `ingest/src/alerts.js`).
+Test with `node scripts/testAlert.js`.
