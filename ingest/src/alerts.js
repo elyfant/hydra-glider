@@ -1,5 +1,5 @@
 /*
- * alerts.js - send a Signal message when a glider reports a NEW abort.
+ * alerts.js - send a Signal and/or ntfy message when a glider reports a NEW abort.
  *
  * Two sources, so one missing does not lose an alert:
  *   feed()      the live surface dialog, as the glider is talking
@@ -12,7 +12,9 @@
  *   { "signal": { "cli": "/usr/local/bin/signal-cli",
  *                 "account": "+15550000000",
  *                 "recipients": ["+15550000001"],
- *                 "groupId": "" } }
+ *                 "groupId": "" },
+ *     "ntfy": { "url": "https://ntfy.sh/a-long-random-topic" } }
+ * Either block can be left out. Anyone who knows the ntfy topic can read it.
  * Without that file, new aborts are only written to the log.
  */
 const fs = require("fs");
@@ -48,11 +50,7 @@ function remember(glider, time) {
     fs.renameSync(STATE + ".tmp", STATE);
 }
 
-function send(text) {
-    const s = readJson(SETTINGS, {}).signal;
-    if (!s || !s.account || (!s.groupId && !(s.recipients || []).length)) {
-        return Promise.reject(new Error(`Signal not set up (${SETTINGS})`));
-    }
+function sendSignal(s, text) {
     const args = [
         // the service cannot write to the home folder, so keep Signal's keys here
         "--config", paths.expandHome(s.config) ||
@@ -67,6 +65,46 @@ function send(text) {
                 error ? reject(new Error(String(stderr || error.message)
                     .slice(0, 300))) : resolve());
     });
+}
+
+async function sendNtfy(n, text) {
+    const response = await fetch(n.url, {
+        method: "POST",
+        body: text,
+        headers: { Title: "Glider alert", Priority: "urgent" },
+        signal: AbortSignal.timeout(30000)
+    });
+    if (!response.ok) {
+        throw new Error(`ntfy answered HTTP ${response.status}`);
+    }
+}
+
+/* the ways of sending that are filled in */
+function channels() {
+    const { signal: s, ntfy: n } = readJson(SETTINGS, {});
+    const list = [];
+    if (s && s.account && (s.groupId || (s.recipients || []).length)) {
+        list.push(["signal", (text) => sendSignal(s, text)]);
+    }
+    if (n && n.url) {
+        list.push(["ntfy", (text) => sendNtfy(n, text)]);
+    }
+    return list;
+}
+
+/* send on every channel; fails if none is set up or any one fails */
+async function send(text) {
+    const list = channels();
+    if (!list.length) {
+        throw new Error(`No alerts set up (${SETTINGS})`);
+    }
+    const results = await Promise.allSettled(list.map(([, f]) => f(text)));
+    const failed = results.flatMap((r, i) => r.status === "rejected"
+        ? [`${list[i][0]}: ${r.reason.message}`] : []);
+    if (failed.length) {
+        throw new Error(failed.join("; "));
+    }
+    return list.map(([name]) => name);
 }
 
 async function report(glider, abort, maxAgeHours = 24) {
@@ -89,12 +127,29 @@ async function report(glider, abort, maxAgeHours = 24) {
         abort.cause, abort.details, abort.segment
     ].filter(Boolean).join("\n");
     console.log(`New abort: ${text.replace(/\n/g, " | ")}`);
-    try {
-        await send(text);
+    const list = channels();
+    if (!list.length) {
+        console.error(`Alert NOT sent for ${key}: nothing set up (${SETTINGS})`);
+        return;
+    }
+    // each channel is remembered on its own, so a retry repeats only failures
+    let allSent = true;
+    for (const [name, deliver] of list) {
+        const id = `${glider}:${name}`;
+        if ((readJson(STATE, {})[id] || []).includes(abort.time)) {
+            continue;
+        }
+        try {
+            await deliver(text);
+            remember(id, abort.time);
+            console.log(`Alert sent by ${name} for ${key}.`);
+        } catch (error) {
+            allSent = false;
+            console.error(`Alert NOT sent by ${name} for ${key}: ${error.message}`);
+        }
+    }
+    if (allSent) {
         remember(glider, abort.time);
-        console.log(`Signal alert sent for ${key}.`);
-    } catch (error) {
-        console.error(`Signal alert NOT sent for ${key}: ${error.message}`);
     }
 }
 
