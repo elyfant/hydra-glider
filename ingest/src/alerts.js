@@ -57,7 +57,8 @@ function send(text) {
         // the service cannot write to the home folder, so keep Signal's keys here
         "--config", paths.expandHome(s.config) ||
             path.join(paths.secretsDir, "signal"),
-        "-a", s.account, "send", "-m", text,
+        // --notify-self: alert the phone even when it is also the sender
+        "-a", s.account, "send", "--notify-self", "-m", text,
         ...(s.groupId ? ["-g", s.groupId] : s.recipients)
     ];
     return new Promise((resolve, reject) => {
