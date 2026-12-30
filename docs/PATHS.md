@@ -93,3 +93,9 @@ surface dialog or in a downloaded log. Signal needs `signal-cli`; ntfy needs onl
 an `ntfy.url`. Both are set in
 `config/secrets/alerts.json` (format at the top of `ingest/src/alerts.js`).
 Test with `node scripts/testAlert.js`.
+
+## Glider positions for other systems (NMEA over UDP)
+Each new GPS fix of a glider listed in `config/mission/positions.json` is sent
+once, as `$GPGGA` plus `$GPHDT` (true bearing to the waypoint). Format at the
+top of `ingest/src/positions.js`. Preview with
+`node scripts/testPosition.js <glider>`; add `--send` to transmit.

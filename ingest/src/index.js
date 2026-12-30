@@ -3,6 +3,7 @@ const sfmc = require("sfmc");
 const monitor = require("./monitor");
 const { queueProcessing } = require("./processing");
 const alerts = require("./alerts");
+const positions = require("./positions");
 const {
     downloadGliderFiles
 } = require("./downloadGliderFiles");
@@ -305,6 +306,7 @@ async function processDownloadQueue(
             if (result.downloadedCount > 0) {
                 queueProcessing(gliderName, config);
                 await alerts.scanLogs(gliderName, config);
+                await positions.scanLogs(gliderName, config);
             }
             await refreshStatus(gliderName, config);
         } catch (error) {
@@ -410,7 +412,10 @@ async function subscribeToGlider(
     sfmc.glider.subscribeForGliderOutputEvents(
         stompClient,
         gliderId,
-        (event) => alerts.feed(gliderName, event)
+        (event) => {
+            alerts.feed(gliderName, event);
+            positions.feed(gliderName, event);
+        }
     );
 
     sfmc.glider.subscribeForConnectionEvents(
@@ -469,6 +474,7 @@ async function main() {
     for (const gliderName of gliderNames) {
         queueProcessing(gliderName, config);
         await alerts.scanLogs(gliderName, config);
+        await positions.scanLogs(gliderName, config);
     }
 
     /*
