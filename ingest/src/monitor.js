@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 
 const paths = require("./paths");
+const positions = require("./positions");
 
 const MONITOR_STATE = path.join(paths.stateDir, "monitor.json");
 const DOWNLOAD_STATE = path.join(paths.stateDir, "download_state.json");
@@ -102,6 +103,9 @@ function buildModel(config) {
         ? config.sfmc.gliders
         : Object.keys(config.sfmc.gliders);
 
+    const targets = positions.readSettings().gliders || {};
+    const sent = positions.sentLog();
+
     const gliders = names.map((name) => {
         const m = monitor[name] || { track: [] };
         const folders = {};
@@ -128,6 +132,8 @@ function buildModel(config) {
             lastConnection: m.lastConnection ?? null,
             nextWaypoint: m.nextWaypoint ?? null,
             track: m.track || [],
+            forward: targets[name] || null,
+            sent: sent[name] || null,
             folders
         };
     });
@@ -208,6 +214,12 @@ M.gliders.forEach((g,i)=>{
  const lc=g.lastConnection;
  html+='<tr><th>Connection</th><td>'+(lc?(lc.active?'<span class="ok">connected</span> since '+esc(lc.start):'disconnected '+esc(lc.end)+' ('+fmtAge(ageH(lc.end))+')'):'no event seen since monitor started')+'</td>'
   +'<th>Last API poll</th><td>'+fmtAge(ageH(g.lastPollAt))+'</td></tr>';
+ const fw=g.forward,se=g.sent;
+ html+='<tr><th>Forwarding to</th><td>'+(fw?esc(fw.host)+' &middot; position port '+esc(fw.port)
+   +(fw.waypointPort?', waypoint port '+esc(fw.waypointPort):', no waypoint'):'<span class="muted">not forwarded</span>')+'</td>'
+  +'<th>Last sent</th><td>'+(se?'<span class="'+(se.error?'bad':'ok')+'">'+(se.error?'FAILED: '+esc(se.error):'sent')+'</span> '
+   +fmtAge(ageH(se.at))+' to '+esc(se.host)+' port '+esc(se.ports.join(', '))+' (fix '+esc(se.fixAt.slice(0,16).replace('T',' '))+' UTC)'
+   :'<span class="muted">nothing recorded yet</span>')+'</td></tr>';
  html+='</table><table><tr><th>Folder</th><th>Last sync</th><th>Status</th><th>New</th><th>Total files</th><th>Newest file pulled</th></tr>';
  const fk=Object.keys(g.folders);
  if(!fk.length)html+='<tr><td colspan="6" class="muted">no downloads recorded</td></tr>';

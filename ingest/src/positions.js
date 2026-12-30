@@ -22,6 +22,8 @@ const paths = require("./paths");
 
 const SETTINGS = path.join(paths.missionDir, "positions.json");
 const STATE = path.join(paths.stateDir, "positions.json");
+// what last left this server, for the status page
+const SENT = path.join(paths.stateDir, "positions_sent.json");
 const WAIT_MS = 10000;   // for the Waypoint line that follows a fix
 
 const live = new Map();  // glider -> { text, now, fix, waypoint, timer }
@@ -109,6 +111,29 @@ function transmit(host, list) {
     Promise.resolve()).finally(() => socket.close());
 }
 
+function write(file, data) {
+    fs.mkdirSync(paths.stateDir, { recursive: true });
+    fs.writeFileSync(file + ".tmp", JSON.stringify(data, null, 2));
+    fs.renameSync(file + ".tmp", file);
+}
+
+/* a failure to record must never stop, or undo, a send */
+function record(glider, host, list, fix, error) {
+    try {
+        const all = readJson(SENT);
+        all[glider] = {
+            at: new Date().toISOString(),
+            fixAt: new Date(fix.time).toISOString(),
+            host,
+            ports: [...new Set(list.map((m) => m.port))],
+            error: error ? error.message : null
+        };
+        write(SENT, all);
+    } catch (e) {
+        console.error(`Cannot record position send: ${e.message}`);
+    }
+}
+
 /* send a fix unless it, or a later one, has already gone */
 async function report(glider, fix, waypoint) {
     const settings = readJson(SETTINGS);
@@ -124,20 +149,20 @@ async function report(glider, fix, waypoint) {
     const save = (value) => {
         const s = readJson(STATE);
         s[glider] = value;
-        fs.mkdirSync(paths.stateDir, { recursive: true });
-        fs.writeFileSync(STATE + ".tmp", JSON.stringify(s, null, 2));
-        fs.renameSync(STATE + ".tmp", STATE);
+        write(STATE, s);
     };
     // recorded before sending, so the two sources cannot both send it
     save(new Date(fix.time).toISOString());
     const list = messages(fix, waypoint, target);
     try {
         await transmit(target.host, list);
+        record(glider, target.host, list, fix);
         for (const m of list) {
             console.log(`Position sent ${glider} -> ${target.host}:${m.port} ${m.text}`);
         }
     } catch (error) {
         save(state[glider]);
+        record(glider, target.host, list, fix, error);
         console.error(`Position NOT sent for ${glider}: ${error.message}`);
     }
 }
@@ -205,4 +230,4 @@ async function scanLogs(glider, config) {
     }
 }
 
-module.exports = { feed, scanLogs, latest, messages, transmit, readSettings: () => readJson(SETTINGS) };
+module.exports = { feed, scanLogs, latest, messages, transmit, record, sentLog: () => readJson(SENT), readSettings: () => readJson(SETTINGS) };

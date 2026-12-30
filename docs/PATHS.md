@@ -99,3 +99,4 @@ Each new GPS fix of a glider listed in `config/mission/positions.json` is sent
 once, as `$GPGGA` plus `$GPHDT` (true bearing to the waypoint). Format at the
 top of `ingest/src/positions.js`. Preview with
 `node scripts/testPosition.js <glider>`; add `--send` to transmit.
+The status page shows each glider's ports and what was last sent. Sent does not mean received.

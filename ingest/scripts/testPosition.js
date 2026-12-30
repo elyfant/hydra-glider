@@ -25,8 +25,10 @@ list.forEach((m) => console.log(`  port ${m.port}  ${m.text}`));
 
 if (process.argv.includes("--send")) {
     positions.transmit(target.host, list)
+        .then(() => positions.record(glider, target.host, list, fix))
         .then(() => console.log("Sent. UDP gives no receipt, so check with the mapping team."))
         .catch((error) => {
+            positions.record(glider, target.host, list, fix, error);
             console.error(`Not sent: ${error.message}`);
             process.exitCode = 1;
         });
